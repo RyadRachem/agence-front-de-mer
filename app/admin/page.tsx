@@ -41,6 +41,9 @@ export default async function AdminDashboardPage() {
     },
   ];
 
+  const cardClassName =
+    'flex items-center gap-4 rounded-xl border border-sable/50 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-marine/50 dark:bg-marine';
+
   return (
     <div>
       <div className="flex items-center justify-between">
@@ -64,13 +67,8 @@ export default async function AdminDashboardPage() {
       {/* Stats */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((card) => {
-          const Wrapper = card.href ? Link : 'div';
-          return (
-            <Wrapper
-              key={card.label}
-              {...(card.href ? { href: card.href } : {})}
-              className="flex items-center gap-4 rounded-xl border border-sable/50 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-marine/50 dark:bg-marine"
-            >
+          const content = (
+            <>
               <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${card.color}`}>
                 <card.icon className="h-6 w-6" />
               </div>
@@ -82,7 +80,21 @@ export default async function AdminDashboardPage() {
                   {card.value}
                 </p>
               </div>
-            </Wrapper>
+            </>
+          );
+
+          if (card.href) {
+            return (
+              <Link key={card.label} href={card.href} className={cardClassName}>
+                {content}
+              </Link>
+            );
+          }
+
+          return (
+            <div key={card.label} className={cardClassName}>
+              {content}
+            </div>
           );
         })}
       </div>

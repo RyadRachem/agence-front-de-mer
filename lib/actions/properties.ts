@@ -11,6 +11,8 @@ import { deleteCloudinaryImages } from '@/lib/cloudinary';
 import { propertyFormSchema, resolvePricePeriod } from '@/lib/validations/property';
 import type { PropertyFormData } from '@/lib/validations/property';
 
+type PricePeriod = 'total' | 'mois' | 'semaine' | 'nuit';
+
 export type ActionResult = {
   success: boolean;
   error?: string;
@@ -39,7 +41,10 @@ export async function createProperty(
     const nextNumber = (countResult[0]?.total ?? 0) + 1;
     const reference = generateReference(nextNumber);
 
-    const pricePeriod = resolvePricePeriod(validData.transactionType, validData.pricePeriod);
+    const pricePeriod = resolvePricePeriod(
+      validData.transactionType,
+      validData.pricePeriod
+    ) as PricePeriod;
     const slug = generateSlug(validData.title, reference);
 
     const [newProperty] = await db
@@ -125,7 +130,10 @@ export async function updateProperty(
       return { success: false, error: 'Bien introuvable' };
     }
 
-    const pricePeriod = resolvePricePeriod(validData.transactionType, validData.pricePeriod);
+    const pricePeriod = resolvePricePeriod(
+      validData.transactionType,
+      validData.pricePeriod
+    ) as PricePeriod;
     const slug =
       validData.title !== existing.title
         ? generateSlug(validData.title, existing.reference)
