@@ -40,21 +40,21 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] min-h-0 -mx-4 -my-8 items-center justify-center overflow-hidden bg-blanc-casse px-4 dark:bg-nuit sm:-mx-6 lg:-mx-8">
+    <div className="flex h-[calc(100dvh-4rem)] min-h-0 -mx-4 -my-8 items-center justify-center overflow-hidden bg-blanc-casse px-4 dark:bg-nuit sm:-mx-6 lg:-mx-8">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
+        <div className="mb-4 hidden justify-center md:mb-8 md:flex">
           <Logo />
         </div>
 
-        <div className="rounded-2xl bg-white p-8 shadow-lg dark:bg-marine">
-          <h1 className="text-center font-heading text-2xl font-bold">
+        <div className="rounded-2xl bg-white p-5 shadow-lg dark:bg-marine md:p-8">
+          <h1 className="hidden text-center font-heading text-2xl font-bold md:block">
             Connexion
           </h1>
-          <p className="mt-1 text-center text-sm text-marine/60 dark:text-blanc-casse/60">
+          <p className="text-center text-sm text-marine/60 dark:text-blanc-casse/60 md:mt-1">
             Espace administration
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3 md:mt-6 md:space-y-4">
             <div>
               <label
                 htmlFor="email"
@@ -93,13 +93,11 @@ export default function AdminLoginPage() {
               />
             </div>
 
-            <div className="h-12">
-              {error && (
-                <div className="flex h-full items-center rounded-xl bg-red-50 px-4 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">
-                  {error}
-                </div>
-              )}
-            </div>
+            {error && (
+              <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">
+                {error}
+              </div>
+            )}
 
             <button
               type="submit"

@@ -4,12 +4,13 @@ import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { PropertyCard } from '@/components/properties/PropertyCard';
 import { PropertyFilters } from '@/components/properties/PropertyFilters';
+import { PropertyTypeBar } from '@/components/properties/PropertyTypeBar';
+import { SearchAgain } from '@/components/properties/SearchAgain';
 import { Pagination } from '@/components/ui/Pagination';
 import { getProperties, type PropertyFilters as Filters } from '@/lib/db/queries';
 import { siteConfig } from '@/lib/config';
 import { ITEMS_PER_PAGE } from '@/lib/constants';
-import { Search, RotateCcw } from 'lucide-react';
-import Link from 'next/link';
+import { Search } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Nos biens',
@@ -74,6 +75,11 @@ export default async function CataloguePage({ searchParams }: PageProps) {
           </p>
         </div>
 
+        <Suspense>
+          <PropertyTypeBar />
+        </Suspense>
+        <SearchAgain />
+
         <div className="flex gap-8">
           {/* Filters sidebar */}
           <Suspense>
@@ -108,13 +114,6 @@ export default async function CataloguePage({ searchParams }: PageProps) {
                 <p className="mt-2 max-w-md text-sm text-marine/60 dark:text-blanc-casse/60">
                   Essayez d&apos;élargir vos filtres ou de modifier votre recherche.
                 </p>
-                <Link
-                  href="/biens"
-                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ocean px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ocean/90 dark:bg-azur dark:hover:bg-azur/90"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Réinitialiser les filtres
-                </Link>
               </div>
             )}
           </div>

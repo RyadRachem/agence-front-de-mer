@@ -26,6 +26,7 @@ export interface PaginationOptions {
 
 export interface PropertyWithCover extends Property {
   coverImage: PropertyImage | null;
+  images: PropertyImage[];
 }
 
 export interface PropertyWithImages extends Property {
@@ -137,15 +138,15 @@ export async function getProperties(
     offset,
     with: {
       images: {
-        where: eq(propertyImages.isCover, true),
-        limit: 1,
+        orderBy: [asc(propertyImages.displayOrder)],
       },
     },
   });
 
   const mappedProperties: PropertyWithCover[] = results.map(({ images, ...prop }) => ({
     ...prop,
-    coverImage: images[0] ?? null,
+    coverImage: images.find((image) => image.isCover) ?? images[0] ?? null,
+    images,
   }));
 
   return {
@@ -196,15 +197,15 @@ export async function getFeaturedProperties(
     limit,
     with: {
       images: {
-        where: eq(propertyImages.isCover, true),
-        limit: 1,
+        orderBy: [asc(propertyImages.displayOrder)],
       },
     },
   });
 
   return results.map(({ images, ...prop }) => ({
     ...prop,
-    coverImage: images[0] ?? null,
+    coverImage: images.find((image) => image.isCover) ?? images[0] ?? null,
+    images,
   }));
 }
 
@@ -217,15 +218,15 @@ export async function getLatestProperties(
     limit,
     with: {
       images: {
-        where: eq(propertyImages.isCover, true),
-        limit: 1,
+        orderBy: [asc(propertyImages.displayOrder)],
       },
     },
   });
 
   return results.map(({ images, ...prop }) => ({
     ...prop,
-    coverImage: images[0] ?? null,
+    coverImage: images.find((image) => image.isCover) ?? images[0] ?? null,
+    images,
   }));
 }
 
@@ -248,15 +249,15 @@ export async function getSimilarProperties(
     limit,
     with: {
       images: {
-        where: eq(propertyImages.isCover, true),
-        limit: 1,
+        orderBy: [asc(propertyImages.displayOrder)],
       },
     },
   });
 
   return results.map(({ images, ...prop }) => ({
     ...prop,
-    coverImage: images[0] ?? null,
+    coverImage: images.find((image) => image.isCover) ?? images[0] ?? null,
+    images,
   }));
 }
 

@@ -19,6 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Upload, X, GripVertical, ImageIcon, Star } from 'lucide-react';
 import { toast } from 'sonner';
+import { MAX_IMAGES_PER_PROPERTY } from '@/lib/constants';
 import { compressImage, uploadToCloudinary } from '@/lib/utils/image-compression';
 import { savePropertyImage, deletePropertyImage, reorderPropertyImages, setCoverImage } from '@/lib/actions/images';
 
@@ -84,7 +85,7 @@ function SortableImage({
       )}
 
       {/* Controls overlay */}
-      <div className="absolute inset-0 flex items-start justify-end gap-1 bg-black/0 p-1.5 opacity-0 transition-opacity group-hover:bg-black/20 group-hover:opacity-100">
+      <div       className="absolute inset-0 flex items-start justify-end gap-1 bg-black/20 p-1.5 opacity-100 transition-opacity md:bg-black/0 md:opacity-0 md:group-hover:bg-black/20 md:group-hover:opacity-100">
         <button
           type="button"
           {...listeners}
@@ -143,10 +144,21 @@ export function ImageUploader({
 
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
-      const fileArray = Array.from(files).filter((f) =>
+      const selectedFiles = Array.from(files).filter((f) =>
         f.type.startsWith('image/')
       );
-      if (fileArray.length === 0) return;
+      if (selectedFiles.length === 0) return;
+
+      const currentCount = propertyId ? images.length : pendingUploads?.length ?? 0;
+      const remaining = MAX_IMAGES_PER_PROPERTY - currentCount;
+      if (remaining <= 0) {
+        toast.error(`Un bien ne peut pas contenir plus de ${MAX_IMAGES_PER_PROPERTY} photos.`);
+        return;
+      }
+      const fileArray = selectedFiles.slice(0, remaining);
+      if (fileArray.length < selectedFiles.length) {
+        toast.error(`Seules ${MAX_IMAGES_PER_PROPERTY} photos par bien sont autorisées.`);
+      }
 
       setUploading(true);
       const newProgress: UploadProgress[] = fileArray.map((f) => ({
@@ -156,6 +168,7 @@ export function ImageUploader({
       setProgress(newProgress);
 
       const results: { url: string; publicId: string }[] = [];
+      let savedImages = [...images];
 
       for (let i = 0; i < fileArray.length; i++) {
         try {
@@ -167,27 +180,30 @@ export function ImageUploader({
           });
           results.push(result);
 
-          // If property already exists, save to DB immediately
           if (propertyId) {
             const saveResult = await savePropertyImage({
               propertyId,
               imageUrl: result.url,
               publicId: result.publicId,
-              displayOrder: images.length + i,
+              displayOrder: savedImages.length,
             });
             if (saveResult.success && saveResult.data?.imageId) {
               const newImg: UploadedImage = {
                 id: saveResult.data.imageId as string,
                 url: result.url,
                 publicId: result.publicId,
-                isCover: images.length === 0 && i === 0,
-                displayOrder: images.length + i,
+                isCover: savedImages.length === 0,
+                displayOrder: savedImages.length,
               };
-              updateImages([...images, newImg]);
+              savedImages = [...savedImages, newImg];
+              updateImages(savedImages);
+            } else {
+              toast.error(saveResult.error ?? `Impossible d'enregistrer ${fileArray[i].name}.`);
             }
           }
         } catch (err) {
-          toast.error(`Erreur: ${fileArray[i].name}`);
+          const message = err instanceof Error ? err.message : 'Erreur inconnue';
+          toast.error(`${fileArray[i].name} : ${message}`);
         }
       }
 
@@ -372,7 +388,7 @@ export function ImageUploader({
                 onClick={() => {
                   onPendingChange?.(pendingUploads.filter((_, idx) => idx !== i));
                 }}
-                className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-white/90 text-red-500 opacity-0 shadow-sm transition-opacity hover:bg-red-500 hover:text-white group-hover:opacity-100"
+                className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-white/90 text-red-500 opacity-100 shadow-sm transition-opacity hover:bg-red-500 hover:text-white md:opacity-0 md:group-hover:opacity-100"
                 aria-label="Retirer"
               >
                 <X className="h-3.5 w-3.5" />

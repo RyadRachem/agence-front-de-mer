@@ -26,7 +26,7 @@ export function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full border-b transition-all duration-300 ${
+      className={`sticky top-0 z-[60] w-full border-b transition-all duration-300 md:z-40 ${
         scrolled
           ? 'border-sable/70 bg-white/95 shadow-sm backdrop-blur-md dark:border-marine/50 dark:bg-nuit/95'
           : 'border-transparent bg-white/90 backdrop-blur-sm dark:bg-nuit/80'

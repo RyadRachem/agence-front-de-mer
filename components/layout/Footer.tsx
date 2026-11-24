@@ -73,13 +73,12 @@ export function Footer() {
 
                 <div className="flex items-center gap-2 text-sm text-blanc-casse/60">
                   <Mail className="h-4 w-4 shrink-0" />
-                  {siteConfig.email ? (
-                    <a href={`mailto:${siteConfig.email}`} className="transition-colors hover:text-blanc-casse">
-                      {siteConfig.email}
-                    </a>
-                  ) : (
-                    <span>Email : —</span>
-                  )}
+                  <a
+                    href="mailto:hakimrachem71@gmail.com"
+                    className="transition-colors hover:text-blanc-casse"
+                  >
+                    hakimrachem71@gmail.com
+                  </a>
                 </div>
 
                 {siteConfig.whatsapp && (
