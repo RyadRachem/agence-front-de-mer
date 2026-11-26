@@ -94,7 +94,7 @@ export default async function PropertyDetailPage({ params }: PageProps) {
     offers: {
       '@type': 'Offer',
       price: property.price,
-      priceCurrency: 'DZD',
+      priceCurrency: 'DZU',
       availability:
         property.status === 'disponible'
           ? 'https://schema.org/InStock'

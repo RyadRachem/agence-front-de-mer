@@ -188,6 +188,16 @@ export async function deleteProperty(propertyId: string): Promise<ActionResult> 
     const session = await verifySession();
     if (!session) throw new Error('Non autorisé');
 
+    const [property] = await db
+      .select({ slug: properties.slug })
+      .from(properties)
+      .where(eq(properties.id, propertyId))
+      .limit(1);
+
+    if (!property) {
+      return { success: false, error: 'Bien introuvable' };
+    }
+
     const images = await db
       .select({ publicId: propertyImages.publicId })
       .from(propertyImages)
@@ -202,6 +212,8 @@ export async function deleteProperty(propertyId: string): Promise<ActionResult> 
     await db.delete(properties).where(eq(properties.id, propertyId));
 
     revalidatePath('/biens');
+    revalidatePath(`/biens/${property.slug}`);
+    revalidatePath('/admin/biens');
     revalidatePath('/admin');
 
     return { success: true };

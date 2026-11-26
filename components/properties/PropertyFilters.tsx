@@ -139,7 +139,7 @@ export function PropertyFilters() {
       {/* Price range */}
       <div>
         <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Prix (DZD)
+          Prix (DZU)
         </label>
         <div className="flex gap-2">
           <input

@@ -80,7 +80,7 @@ export function PropertySearchForm({ className = '' }: PropertySearchFormProps) 
         <div className="flex gap-2">
           <input
             type="number"
-            placeholder="Prix max (DZD)"
+            placeholder="Prix max (DZU)"
             value={prixMax}
             onChange={(e) => setPrixMax(e.target.value)}
             className={`${selectClass} flex-1`}

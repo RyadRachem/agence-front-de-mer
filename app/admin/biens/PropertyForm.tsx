@@ -145,7 +145,7 @@ export function PropertyForm({
           </div>
 
           <div>
-            <label className={labelClass}>Prix (DZD) *</label>
+            <label className={labelClass}>Prix (DZU) *</label>
             <input type="number" placeholder="18000000" className={inputClass} {...register('price', { valueAsNumber: true })} />
             {errors.price && <p className={errorClass}>{errors.price.message}</p>}
           </div>

@@ -1,6 +1,6 @@
 /**
- * Format a price in DZD with thousands separator and optional period.
- * Examples: "18 000 000 DZD", "60 000 DZD / mois", "15 000 DZD / nuit"
+ * Format a price in DZU with thousands separator and optional period.
+ * Examples: "18 000 000 DZU", "60 000 DZU / mois", "15 000 DZU / nuit"
  */
 export function formatPrice(
   price: number,
@@ -8,7 +8,7 @@ export function formatPrice(
 ): string {
   const formatted = new Intl.NumberFormat('fr-FR').format(price);
   const suffix = period && period !== 'total' ? ` / ${period}` : '';
-  return `${formatted} DZD${suffix}`;
+  return `${formatted} DZU${suffix}`;
 }
 
 /**
