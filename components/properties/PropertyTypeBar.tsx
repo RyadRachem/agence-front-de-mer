@@ -1,8 +1,27 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  LayoutGrid,
+  Building2,
+  House,
+  Trees,
+  Store,
+  Shapes,
+  type LucideIcon,
+} from 'lucide-react';
 import { PROPERTY_TYPES } from '@/lib/constants';
 
+const ICONS: Record<string, LucideIcon> = {
+  '': LayoutGrid,
+  appartement: Building2,
+  villa: House,
+  terrain: Trees,
+  local: Store,
+  autre: Shapes,
+};
+
+/** Property types as one centered segmented bar (scrolls sideways on small phones). */
 export function PropertyTypeBar() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -11,13 +30,10 @@ export function PropertyTypeBar() {
   const selectType = (type: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete('page');
-    if (type) {
-      params.set('type', type);
-    } else {
-      params.delete('type');
-    }
+    if (type) params.set('type', type);
+    else params.delete('type');
     const query = params.toString();
-    router.push(query ? `/biens?${query}` : '/biens');
+    router.push(query ? `/biens?${query}` : '/biens', { scroll: false });
   };
 
   const options = [{ value: '', label: 'Tous' }, ...PROPERTY_TYPES];
@@ -25,23 +41,25 @@ export function PropertyTypeBar() {
   return (
     <nav
       aria-label="Filtrer par type de bien"
-      className="mb-6 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+      className="no-scrollbar -mx-4 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
     >
-      <div className="flex w-max min-w-full gap-2 pb-1">
+      <div className="mx-auto flex w-max gap-1 rounded-full bg-white p-1.5 shadow-[0_8px_24px_-14px_rgba(10,37,64,0.35)] ring-1 ring-sable/70 dark:bg-marine dark:ring-white/10">
         {options.map((option) => {
           const isSelected = selectedType === option.value;
+          const Icon = ICONS[option.value] ?? Shapes;
           return (
             <button
               key={option.value || 'tous'}
               type="button"
               onClick={() => selectType(option.value)}
               aria-pressed={isSelected}
-              className={`shrink-0 cursor-pointer rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+              className={`press flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${
                 isSelected
-                  ? 'border-ocean bg-ocean text-white dark:border-azur dark:bg-azur'
-                  : 'border-sable/60 bg-white text-marine hover:border-ocean/50 hover:bg-ocean/5 hover:text-ocean dark:border-marine/50 dark:bg-marine dark:text-blanc-casse dark:hover:border-azur/50 dark:hover:bg-azur/10 dark:hover:text-white'
+                  ? 'bg-marine text-white shadow-md dark:bg-white dark:text-marine'
+                  : 'text-marine/65 hover:bg-sable/60 hover:text-marine dark:text-blanc-casse/70 dark:hover:bg-white/10 dark:hover:text-white'
               }`}
             >
+              <Icon className="h-4 w-4" strokeWidth={isSelected ? 2.3 : 1.9} />
               {option.label}
             </button>
           );

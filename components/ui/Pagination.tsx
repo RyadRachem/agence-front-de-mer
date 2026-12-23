@@ -52,13 +52,13 @@ export function Pagination({
       {currentPage > 1 ? (
         <Link
           href={buildHref(currentPage - 1)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-marine/60 transition-colors hover:bg-sable/50 dark:text-blanc-casse/60 dark:hover:bg-marine/50"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-marine/60 transition-colors hover:bg-sable/50 dark:text-blanc-casse/60 dark:hover:bg-marine/50"
           aria-label="Page précédente"
         >
           <ChevronLeft className="h-5 w-5" />
         </Link>
       ) : (
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg text-marine/20 dark:text-blanc-casse/20">
+        <span className="flex h-11 w-11 items-center justify-center rounded-lg text-marine/20 dark:text-blanc-casse/20">
           <ChevronLeft className="h-5 w-5" />
         </span>
       )}
@@ -67,7 +67,7 @@ export function Pagination({
         page === '...' ? (
           <span
             key={`dots-${idx}`}
-            className="flex h-10 w-10 items-center justify-center text-marine/40 dark:text-blanc-casse/40"
+            className="flex h-11 w-11 items-center justify-center text-marine/40 dark:text-blanc-casse/40"
           >
             …
           </span>
@@ -75,7 +75,7 @@ export function Pagination({
           <Link
             key={page}
             href={buildHref(page)}
-            className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-medium transition-colors ${
+            className={`flex h-11 w-11 items-center justify-center rounded-lg text-sm font-medium transition-colors ${
               page === currentPage
                 ? 'bg-ocean text-white dark:bg-azur'
                 : 'text-marine/60 hover:bg-sable/50 dark:text-blanc-casse/60 dark:hover:bg-marine/50'
@@ -90,13 +90,13 @@ export function Pagination({
       {currentPage < totalPages ? (
         <Link
           href={buildHref(currentPage + 1)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-marine/60 transition-colors hover:bg-sable/50 dark:text-blanc-casse/60 dark:hover:bg-marine/50"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-marine/60 transition-colors hover:bg-sable/50 dark:text-blanc-casse/60 dark:hover:bg-marine/50"
           aria-label="Page suivante"
         >
           <ChevronRight className="h-5 w-5" />
         </Link>
       ) : (
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg text-marine/20 dark:text-blanc-casse/20">
+        <span className="flex h-11 w-11 items-center justify-center rounded-lg text-marine/20 dark:text-blanc-casse/20">
           <ChevronRight className="h-5 w-5" />
         </span>
       )}

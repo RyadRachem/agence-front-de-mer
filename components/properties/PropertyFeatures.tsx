@@ -57,8 +57,8 @@ export function PropertyFeatures({
         return (
           <span
             key={feature}
-            className={`inline-flex items-center gap-1.5 rounded-lg border border-sable/50 bg-sable/20 text-marine/80 dark:border-marine/50 dark:bg-marine/30 dark:text-blanc-casse/80 ${
-              compact ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm'
+            className={`inline-flex items-center gap-1.5 rounded-full bg-sable/45 text-marine/85 dark:bg-marine/60 dark:text-blanc-casse/85 ${
+              compact ? 'px-2 py-1 text-xs' : 'px-3.5 py-2 text-sm'
             }`}
           >
             {Icon && <Icon className={compact ? 'h-3 w-3' : 'h-4 w-4'} />}

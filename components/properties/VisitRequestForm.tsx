@@ -59,9 +59,9 @@ export function VisitRequestForm({
   };
 
   return (
-    <div className="rounded-xl border border-sable/50 bg-white p-6 shadow-md dark:border-marine/50 dark:bg-marine">
+    <div id="demande-visite" className="scroll-mt-24 rounded-3xl bg-white p-5 ring-1 ring-sable/70 dark:bg-marine dark:ring-white/10 sm:p-6">
       <h3 className="font-heading text-lg font-semibold text-marine dark:text-blanc-casse">
-        Demande de visite
+        Demander une visite
       </h3>
       <p className="mt-1 text-sm text-marine/60 dark:text-blanc-casse/60">
         Pour « {propertyTitle} »
@@ -87,7 +87,8 @@ export function VisitRequestForm({
             id="visit-name"
             type="text"
             placeholder="Votre nom"
-            className="h-11 w-full rounded-lg border border-sable/50 bg-blanc-casse/50 px-4 text-sm text-marine placeholder:text-marine/40 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-marine/50 dark:bg-nuit/50 dark:text-blanc-casse dark:placeholder:text-blanc-casse/40 dark:focus:border-azur dark:focus:ring-azur/20"
+            autoComplete="name"
+            className="h-11 w-full rounded-xl border border-sable bg-white px-4 text-sm text-marine placeholder:text-marine/40 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-white/10 dark:bg-nuit/60 dark:text-blanc-casse dark:placeholder:text-blanc-casse/40 dark:focus:border-azur dark:focus:ring-azur/20"
             {...register('name')}
           />
           {errors.name && (
@@ -107,7 +108,9 @@ export function VisitRequestForm({
             id="visit-phone"
             type="tel"
             placeholder="05 XX XX XX XX"
-            className="h-11 w-full rounded-lg border border-sable/50 bg-blanc-casse/50 px-4 text-sm text-marine placeholder:text-marine/40 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-marine/50 dark:bg-nuit/50 dark:text-blanc-casse dark:placeholder:text-blanc-casse/40 dark:focus:border-azur dark:focus:ring-azur/20"
+            autoComplete="tel"
+            inputMode="tel"
+            className="h-11 w-full rounded-xl border border-sable bg-white px-4 text-sm text-marine placeholder:text-marine/40 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-white/10 dark:bg-nuit/60 dark:text-blanc-casse dark:placeholder:text-blanc-casse/40 dark:focus:border-azur dark:focus:ring-azur/20"
             {...register('phone')}
           />
           {errors.phone && (
@@ -127,7 +130,7 @@ export function VisitRequestForm({
             id="visit-message"
             rows={3}
             placeholder="Précisions, disponibilités..."
-            className="w-full resize-none rounded-lg border border-sable/50 bg-blanc-casse/50 px-4 py-3 text-sm text-marine placeholder:text-marine/40 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-marine/50 dark:bg-nuit/50 dark:text-blanc-casse dark:placeholder:text-blanc-casse/40 dark:focus:border-azur dark:focus:ring-azur/20"
+            className="w-full resize-none rounded-xl border border-sable bg-white px-4 py-3 text-sm text-marine placeholder:text-marine/40 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-white/10 dark:bg-nuit/60 dark:text-blanc-casse dark:placeholder:text-blanc-casse/40 dark:focus:border-azur dark:focus:ring-azur/20"
             {...register('message')}
           />
           {errors.message && (
@@ -140,7 +143,7 @@ export function VisitRequestForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-or font-semibold text-white transition-colors hover:bg-or/90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="press flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ocean font-semibold text-white transition-colors hover:bg-azur disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Send className="h-4 w-4" />
           {isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'}

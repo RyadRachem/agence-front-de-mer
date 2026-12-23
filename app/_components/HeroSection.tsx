@@ -1,65 +1,46 @@
-'use client';
-
-import { motion } from 'framer-motion';
-import { ArrowDown } from 'lucide-react';
-import { siteConfig } from '@/lib/config';
+import { CdnImage as Image } from '@/components/ui/CdnImage';
+import { siteConfig, siteImages } from '@/lib/config';
 import { PropertySearchForm } from '@/components/properties/PropertySearchForm';
+import { AnimatedText } from '@/components/ui/AnimatedText';
 
 export function HeroSection() {
   return (
-    <section className="relative flex min-h-[85vh] items-center justify-center overflow-hidden">
-      {/* Background */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{
-          backgroundImage:
-            "url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=80')",
-        }}
+    <section className="relative isolate overflow-hidden bg-marine">
+      {/* Background photo */}
+      <Image
+        src={siteImages.hero}
+        alt="La baie au coucher du soleil, sur la côte kabyle"
+        fill
+        priority
+        sizes="100vw"
+        className="-z-20 object-cover object-[center_40%]"
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-marine/70 via-marine/50 to-marine/80" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-marine/70 via-marine/50 to-marine/85" />
 
-      <div className="relative z-10 mx-auto max-w-4xl px-4 text-center">
-        <motion.h1
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="font-heading text-4xl font-bold text-white drop-shadow-lg sm:text-5xl md:text-6xl"
-        >
-          {siteConfig.slogan}
-        </motion.h1>
+      <div className="mx-auto flex max-w-7xl flex-col items-center px-4 text-center pb-8 pt-10 sm:px-6 sm:pb-12 sm:pt-16 md:min-h-[70vh] md:justify-center md:py-20 lg:px-8">
+        <div className="mx-auto max-w-3xl">
+          <AnimatedText
+            as="h1"
+            mode="chars"
+            trigger="load"
+            delay={0.05}
+            className="mt-4 font-heading text-[2.4rem] font-bold leading-[1.05] text-dore-clair sm:text-5xl lg:text-6xl"
+            text={siteConfig.slogan}
+          />
+          <AnimatedText
+            as="p"
+            mode="words"
+            trigger="load"
+            delay={0.35}
+            stagger={0.02}
+            className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg"
+            text="Vente, location et location saisonnière de maisons, appartements et terrains sur le littoral kabyle."
+          />
+        </div>
 
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.2 }}
-          className="mx-auto mt-4 max-w-2xl text-lg text-white/80"
-        >
-          {siteConfig.description}
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
-          className="mt-10"
-        >
+        <div className="mx-auto mt-7 w-full max-w-3xl text-left animate-fade-up [animation-delay:250ms] sm:mt-10">
           <PropertySearchForm />
-        </motion.div>
-
-        <motion.button
-          type="button"
-          onClick={() =>
-            document
-              .getElementById('latest-properties')
-              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          animate={{ y: [0, 6, 0] }}
-          transition={{ duration: 1.4, repeat: Infinity }}
-          className="mx-auto mt-5 flex h-11 w-11 items-center justify-center rounded-full border border-white/50 bg-white/10 text-white shadow-sm backdrop-blur-sm md:hidden"
-          aria-label="Voir les derniers biens"
-        >
-          <ArrowDown className="h-5 w-5" />
-        </motion.button>
+        </div>
       </div>
     </section>
   );

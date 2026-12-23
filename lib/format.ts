@@ -50,6 +50,41 @@ export function formatPhone(phone: string): string {
 }
 
 /**
+ * Format a WhatsApp number for display: "213555000000" → "+213 555 00 00 00".
+ */
+export function formatWhatsAppNumber(whatsappNumber: string): string {
+  const digits = whatsappNumber.replace(/[^\d]/g, '');
+  if (digits.startsWith('213') && digits.length === 12) {
+    const local = digits.slice(3);
+    return `+213 ${local.slice(0, 3)} ${local.slice(3, 5)} ${local.slice(5, 7)} ${local.slice(7)}`;
+  }
+  if (digits.startsWith('0') && digits.length === 10) {
+    return formatPhone(digits);
+  }
+  return digits ? `+${digits}` : '';
+}
+
+/**
+ * Build a tel: link from a display number ("0555 00 00 00" → "tel:0555000000").
+ */
+export function getPhoneHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
+
+/**
+ * Generate a WhatsApp link with a free-form pre-filled message.
+ */
+export function getWhatsAppMessageLink(
+  whatsappNumber: string,
+  message?: string
+): string {
+  const number = whatsappNumber.replace(/[^\d]/g, '');
+  return message
+    ? `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/${number}`;
+}
+
+/**
  * Generate a WhatsApp link with pre-filled message.
  */
 export function getWhatsAppLink(

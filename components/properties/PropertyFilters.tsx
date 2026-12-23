@@ -1,19 +1,34 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { SlidersHorizontal, X, RotateCcw } from 'lucide-react';
-import { PROPERTY_TYPES, TRANSACTION_TYPES, ROOMS_OPTIONS } from '@/lib/constants';
-import { getTiziOuzouCommunes } from '@/lib/data/tizi-ouzou-communes';
+import { SlidersHorizontal, X, ChevronDown, Loader2 } from 'lucide-react';
+import { PROPERTY_TYPES, TRANSACTION_TYPES } from '@/lib/constants';
+import { getCommunesByWilaya } from '@/lib/data/tizi-ouzou-communes';
 
-const TIZI_OUZOU_COMMUNES = getTiziOuzouCommunes();
+const COMMUNES = getCommunesByWilaya('Tizi Ouzou');
+const COASTAL = COMMUNES.filter((c) => c.isCoastal).map((c) => c.name);
+const INLAND = COMMUNES.filter((c) => !c.isCoastal).map((c) => c.name);
 
-export function PropertyFilters() {
+/** URL parameters set by the filter panel (keyword, sorting and paging are separate). */
+const FILTER_KEYS = [
+  'transaction',
+  'type',
+  'commune',
+  'prix_min',
+  'prix_max',
+  'surface_min',
+  'surface_max',
+  'chambres',
+  'inclure_vendus',
+] as const;
+
+function useFilters() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const get = (key: string) => searchParams.get(key) ?? '';
 
@@ -22,286 +37,281 @@ export function PropertyFilters() {
       const params = new URLSearchParams(searchParams.toString());
       params.delete('page');
       Object.entries(updates).forEach(([key, value]) => {
-        if (value) {
-          params.set(key, value);
-        } else {
-          params.delete(key);
-        }
+        if (value) params.set(key, value);
+        else params.delete(key);
       });
+      if (params.toString() === searchParams.toString()) return;
       const qs = params.toString();
       startTransition(() => {
-        router.push(qs ? `/biens?${qs}` : '/biens');
+        router.push(qs ? `/biens?${qs}` : '/biens', { scroll: false });
       });
     },
     [router, searchParams]
   );
 
   const resetFilters = () => {
+    const params = new URLSearchParams();
+    // keep the keyword search and the sort order
+    for (const key of ['q', 'tri']) {
+      const value = searchParams.get(key);
+      if (value) params.set(key, value);
+    }
+    const qs = params.toString();
     startTransition(() => {
-      router.push('/biens');
+      router.push(qs ? `/biens?${qs}` : '/biens', { scroll: false });
     });
-    setDrawerOpen(false);
   };
 
-  const hasFilters =
-    get('type') ||
-    get('transaction') ||
-    get('commune') ||
-    get('prix_min') ||
-    get('prix_max') ||
-    get('surface_min') ||
-    get('surface_max') ||
-    get('chambres') ||
-    get('q');
+  const activeCount = FILTER_KEYS.filter((key) => searchParams.get(key)).length;
 
-  const selectClass =
-    'h-10 w-full rounded-lg border border-sable/50 bg-blanc-casse/50 px-3 text-sm text-marine focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-marine/50 dark:bg-nuit/50 dark:text-blanc-casse dark:focus:border-azur dark:focus:ring-azur/20';
-  const inputClass = selectClass;
+  return { get, updateFilters, resetFilters, activeCount, isPending };
+}
 
-  const filterContent = (
+const labelClass =
+  'mb-1.5 block text-xs font-semibold uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60';
+const fieldClass =
+  'h-11 w-full rounded-xl border border-sable bg-white px-3 text-sm text-marine focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/20 dark:border-white/10 dark:bg-nuit/60 dark:text-blanc-casse dark:focus:border-azur dark:focus:ring-azur/20';
+
+function Select({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className={labelClass}>{label}</span>
+      <span className="relative block">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${fieldClass} cursor-pointer appearance-none pr-9`}
+        >
+          {children}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-marine/50 dark:text-blanc-casse/50" />
+      </span>
+    </label>
+  );
+}
+
+function FilterFields({ filters }: { filters: ReturnType<typeof useFilters> }) {
+  const { get, updateFilters } = filters;
+
+  // Typed fields keep their own state; each is re-created only when its own
+  // URL value changes from elsewhere (e.g. "Réinitialiser"), never while
+  // another field is being edited.
+  const numberInput = (key: string, placeholder: string) => (
+    <input
+      key={`${key}-${get(key)}`}
+      type="number"
+      inputMode="numeric"
+      min={0}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      defaultValue={get(key)}
+      className={fieldClass}
+      onBlur={(e) => updateFilters({ [key]: e.target.value })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') updateFilters({ [key]: (e.target as HTMLInputElement).value });
+      }}
+    />
+  );
+
+  return (
     <div className="space-y-5">
-      {/* Keyword */}
       <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Rechercher
-        </label>
-        <input
-          type="text"
-          placeholder="Titre, référence…"
-          defaultValue={get('q')}
-          className={inputClass}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              updateFilters({ q: (e.target as HTMLInputElement).value });
-            }
-          }}
-          onBlur={(e) => updateFilters({ q: e.target.value })}
-        />
+        <span className={labelClass}>Transaction</span>
+        <div className="grid grid-cols-2 gap-2">
+          {[{ value: '', label: 'Toutes' }, ...TRANSACTION_TYPES].map((t) => {
+            const active = get('transaction') === t.value;
+            return (
+              <button
+                key={t.value || 'all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateFilters({ transaction: t.value })}
+                className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? 'border-ocean bg-ocean text-white dark:border-azur dark:bg-azur'
+                    : 'border-sable bg-white text-marine hover:border-ocean/40 dark:border-white/10 dark:bg-nuit/60 dark:text-blanc-casse'
+                }`}
+              >
+                {t.value === 'location_saisonniere' ? 'Saisonnière' : t.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Transaction type */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Transaction
-        </label>
-        <select
-          value={get('transaction')}
-          onChange={(e) => updateFilters({ transaction: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">Toutes</option>
-          {TRANSACTION_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Select label="Type de bien" value={get('type')} onChange={(v) => updateFilters({ type: v })}>
+        <option value="">Tous les types</option>
+        {PROPERTY_TYPES.map((t) => (
+          <option key={t.value} value={t.value}>
+            {t.label}
+          </option>
+        ))}
+      </Select>
 
-      {/* Property type */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Type de bien
-        </label>
-        <select
-          value={get('type')}
-          onChange={(e) => updateFilters({ type: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">Tous</option>
-          {PROPERTY_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Commune */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Commune
-        </label>
-        <select
-          value={get('commune')}
-          onChange={(e) => updateFilters({ commune: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">Toutes</option>
-          {TIZI_OUZOU_COMMUNES.map((c) => (
+      <Select label="Commune" value={get('commune')} onChange={(v) => updateFilters({ commune: v })}>
+        <option value="">Toutes les communes</option>
+        <optgroup label="Communes côtières">
+          {COASTAL.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
-        </select>
-      </div>
-
-      {/* Price range */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Prix (DZU)
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="number"
-            placeholder="Min"
-            defaultValue={get('prix_min')}
-            className={inputClass}
-            onBlur={(e) => updateFilters({ prix_min: e.target.value })}
-          />
-          <input
-            type="number"
-            placeholder="Max"
-            defaultValue={get('prix_max')}
-            className={inputClass}
-            onBlur={(e) => updateFilters({ prix_max: e.target.value })}
-          />
-        </div>
-      </div>
-
-      {/* Surface range */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Surface (m²)
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="number"
-            placeholder="Min"
-            defaultValue={get('surface_min')}
-            className={inputClass}
-            onBlur={(e) => updateFilters({ surface_min: e.target.value })}
-          />
-          <input
-            type="number"
-            placeholder="Max"
-            defaultValue={get('surface_max')}
-            className={inputClass}
-            onBlur={(e) => updateFilters({ surface_max: e.target.value })}
-          />
-        </div>
-      </div>
-
-      {/* Rooms */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Chambres min.
-        </label>
-        <select
-          value={get('chambres')}
-          onChange={(e) => updateFilters({ chambres: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">Indifférent</option>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <option key={n} value={String(n)}>
-              {n}+
+        </optgroup>
+        <optgroup label="Autres communes">
+          {INLAND.map((c) => (
+            <option key={c} value={c}>
+              {c}
             </option>
           ))}
-        </select>
+        </optgroup>
+      </Select>
+
+      <div>
+        <span className={labelClass}>Prix (DZU)</span>
+        <div className="grid grid-cols-2 gap-2">
+          {numberInput('prix_min', 'Min')}
+          {numberInput('prix_max', 'Max')}
+        </div>
       </div>
 
-      {/* Include sold/rented */}
-      <label className="flex items-center gap-2 text-sm text-marine/70 dark:text-blanc-casse/70">
+      <div>
+        <span className={labelClass}>Surface (m²)</span>
+        <div className="grid grid-cols-2 gap-2">
+          {numberInput('surface_min', 'Min')}
+          {numberInput('surface_max', 'Max')}
+        </div>
+      </div>
+
+      <Select label="Chambres min." value={get('chambres')} onChange={(v) => updateFilters({ chambres: v })}>
+        <option value="">Indifférent</option>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <option key={n} value={String(n)}>
+            {n}+
+          </option>
+        ))}
+      </Select>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-marine/80 dark:text-blanc-casse/80">
         <input
           type="checkbox"
           checked={get('inclure_vendus') === '1'}
-          onChange={(e) =>
-            updateFilters({ inclure_vendus: e.target.checked ? '1' : '' })
-          }
-          className="h-4 w-4 rounded border-sable/50 text-ocean focus:ring-ocean dark:border-marine/50"
+          onChange={(e) => updateFilters({ inclure_vendus: e.target.checked ? '1' : '' })}
+          className="h-5 w-5 rounded border-sable text-ocean focus:ring-ocean dark:border-white/20"
         />
-        Inclure vendus / loués
+        Inclure les biens vendus / loués
       </label>
-
-      {/* Sort */}
-      <div>
-        <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-marine/60 dark:text-blanc-casse/60">
-          Trier par
-        </label>
-        <select
-          value={get('tri')}
-          onChange={(e) => updateFilters({ tri: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">Plus récent</option>
-          <option value="price_asc">Prix ↑</option>
-          <option value="price_desc">Prix ↓</option>
-          <option value="surface">Surface</option>
-        </select>
-      </div>
-
-      {/* Reset */}
-      {hasFilters && (
-        <button
-          onClick={resetFilters}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-sable/50 py-2 text-sm font-medium text-marine/70 transition-colors hover:bg-sable/30 dark:border-marine/50 dark:text-blanc-casse/70 dark:hover:bg-marine/30"
-        >
-          <RotateCcw className="h-4 w-4" />
-          Réinitialiser
-        </button>
-      )}
     </div>
   );
+}
+
+/** Phones and tablets: a "Filtres" button opening a full-screen panel. */
+export function PropertyFiltersMobile({ total }: { total: number }) {
+  const filters = useFilters();
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside
-        className={`hidden w-72 shrink-0 lg:block ${isPending ? 'opacity-60' : ''}`}
-      >
-        <div className="sticky top-24 rounded-xl border border-sable/50 bg-white p-5 shadow-sm dark:border-marine/50 dark:bg-marine">
-          <h2 className="mb-4 font-heading text-lg font-semibold text-marine dark:text-blanc-casse">
-            Filtres
-          </h2>
-          {filterContent}
-        </div>
-      </aside>
-
-      {/* Mobile toggle button */}
       <button
-        onClick={() => setDrawerOpen(true)}
-        className="fixed bottom-4 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-ocean text-white shadow-lg transition-colors hover:bg-ocean/90 dark:bg-azur dark:hover:bg-azur/90 lg:hidden"
-        aria-label="Ouvrir les filtres"
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-white px-3 text-sm font-semibold sm:px-4 text-marine shadow-[0_8px_24px_-14px_rgba(10,37,64,0.35)] ring-1 ring-sable/70 transition-colors hover:ring-ocean/40 dark:bg-marine dark:text-blanc-casse dark:ring-white/15 lg:hidden"
+        aria-haspopup="dialog"
+        aria-label="Filtres"
       >
-        <SlidersHorizontal className="h-5 w-5" />
+        <SlidersHorizontal className="h-4 w-4" />
+        <span className="max-[379px]:hidden">Filtres</span>
+        {filters.activeCount > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ocean px-1.5 text-xs text-white dark:bg-azur">
+            {filters.activeCount}
+          </span>
+        )}
       </button>
 
-      {/* Mobile drawer */}
-      <AnimatePresence>
-        {drawerOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-              onClick={() => setDrawerOpen(false)}
-            />
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="fixed inset-y-0 right-0 z-50 w-80 overflow-y-auto bg-blanc-casse p-5 shadow-xl dark:bg-nuit lg:hidden"
-            >
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-heading text-lg font-semibold text-marine dark:text-blanc-casse">
-                  Filtres
-                </h2>
-                <button
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-marine/60 hover:bg-sable/50 dark:text-blanc-casse/60 dark:hover:bg-marine/50"
-                  aria-label="Fermer les filtres"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              {filterContent}
-            </motion.div>
-          </>
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                className="fixed inset-0 z-[1000] flex flex-col bg-blanc-casse dark:bg-nuit lg:hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Filtres"
+              >
+                <div className="flex h-16 shrink-0 items-center justify-between border-b border-sable/70 px-4 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-marine hover:bg-sable/50 dark:text-blanc-casse dark:hover:bg-marine/50"
+                    aria-label="Fermer les filtres"
+                  >
+                    <X className="h-6 w-6" />
+                  </button>
+                  <h2 className="font-heading text-lg font-semibold text-marine dark:text-blanc-casse">Filtres</h2>
+                  <button
+                    type="button"
+                    onClick={filters.resetFilters}
+                    disabled={filters.activeCount === 0}
+                    className="h-11 rounded-full px-3 text-sm font-semibold text-ocean disabled:text-marine/30 dark:text-white dark:disabled:text-blanc-casse/30"
+                  >
+                    Effacer
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-5">
+                  <FilterFields filters={filters} />
+                </div>
+
+                <div className="shrink-0 border-t border-sable/70 bg-blanc-casse p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10 dark:bg-nuit">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ocean font-semibold text-white transition-colors hover:bg-azur"
+                  >
+                    {filters.isPending ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Mise à jour…
+                      </>
+                    ) : total === 0 ? (
+                      'Aucun bien — modifier les filtres'
+                    ) : (
+                      `Voir ${total} bien${total > 1 ? 's' : ''}`
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </>
   );
 }

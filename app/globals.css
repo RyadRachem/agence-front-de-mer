@@ -4,21 +4,53 @@
 @variant dark (&:is(.dark *));
 
 @theme {
-  --color-marine: #0A2540;
-  --color-nuit: #061827;
-  --color-ocean: #0F3D5E;
-  --color-azur: #1E4E79;
-  --color-sable: #E5EDF3;
+  /* Sea */
+  --color-marine: #0A1F44;
+  --color-nuit: #050E24;
+  --color-ocean: #123A8C;
+  --color-azur: #1E56C8;
+  /* Warm sand (backgrounds, borders) */
+  --color-sable: #EAE2D4;
   --color-blanc-casse: #FFFFFF;
-  --color-or: #1E4E79;
+  /* Kept for the admin area */
+  --color-or: #1E56C8;
+  /* Sunset accent: fills with dark text, or decorative */
+  --color-soleil: #E9A23B;
+  /* Sunset accent dark enough for text on white */
+  --color-soleil-fonce: #8F5310;
+  /* Gold for the big headings: on light backgrounds / on dark backgrounds */
+  --color-dore: #A8741A;
+  --color-dore-clair: #E8B64C;
 
-  --font-heading: var(--font-playfair), 'Playfair Display', serif;
-  --font-body: var(--font-inter), 'Inter', sans-serif;
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/*
+ * Fonts come from next/font, which defines --font-playfair / --font-inter on
+ * <body>. `inline` makes the utilities use those variables where they are
+ * defined instead of resolving them (empty) on :root.
+ */
+@theme inline {
+  --font-heading: var(--font-playfair), 'Playfair Display', Georgia, serif;
+  --font-body: var(--font-inter), 'Inter', system-ui, sans-serif;
 }
 
 @layer base {
   html {
+    font-size: 93.75%;
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -30,15 +62,30 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
 
   body {
-    font-family: var(--font-body);
+    font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Tailwind v4 no longer gives buttons a hand cursor */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select,
+  summary {
+    cursor: pointer;
   }
 
   /* Custom scrollbar */
@@ -55,4 +102,113 @@
   .dark ::-webkit-scrollbar-thumb {
     background: var(--color-marine);
   }
+}
+
+/*
+ * iPhones zoom into any field whose text is under 16px. Unlayered so it wins
+ * over the text-sm utilities used on fields. `-webkit-touch-callout` only
+ * exists on iPhone / iPad, so other phones keep the site's normal sizes.
+ */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/*
+ * Room for the fixed bars at the bottom of the screen, so they never cover
+ * the end of the page: the tab bar on phones, plus the Call / WhatsApp bar on
+ * property pages (phones and tablets).
+ */
+@media (max-width: 767px) {
+  body:has([data-tab-bar]) {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+  body:has([data-tab-bar]):has([data-contact-bar]) {
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  body:has([data-contact-bar]) {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Floating tab bar: the pill glides with a little overshoot, the icon bounces */
+.tab-slider {
+  transition:
+    transform 0.5s cubic-bezier(0.34, 1.45, 0.64, 1),
+    opacity 0.3s ease;
+}
+.tab-bounce {
+  animation: tab-bounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes tab-bounce {
+  0% {
+    transform: scale(0.75);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Section entrance (AnimatedSection). `backwards` leaves no transform behind. */
+.reveal-in {
+  animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Text revealed letter by letter or word by word (AnimatedText) */
+.split-piece {
+  display: inline-block;
+}
+[data-split='pending'] .split-piece {
+  opacity: 0;
+}
+[data-split='in'] .split-piece {
+  animation: split-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--split-delay, 0s) + var(--i, 0) * var(--split-step, 0.03s));
+}
+@keyframes split-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Small menus opening (town list) */
+.animate-pop {
+  animation: pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+/* Small "press" feedback on tap */
+.press {
+  transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.press:active {
+  transform: scale(0.95);
+}
+
+/* Horizontal scrollers without a visible scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

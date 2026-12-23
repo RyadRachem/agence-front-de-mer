@@ -1,39 +1,37 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { useReveal } from './useReveal';
 
 interface AnimatedSectionProps {
   children: ReactNode;
   className?: string;
   delay?: number;
-  direction?: 'up' | 'down' | 'left' | 'right';
 }
 
-const directionVariants = {
-  up: { y: 30, x: 0 },
-  down: { y: -30, x: 0 },
-  left: { x: 30, y: 0 },
-  right: { x: -30, y: 0 },
-};
-
+/**
+ * Fades content in as it scrolls into view (see useReveal for when it plays).
+ * Nothing is ever blank before JavaScript runs or for people who prefer
+ * reduced motion.
+ */
 export function AnimatedSection({
   children,
   className = '',
   delay = 0,
-  direction = 'up',
 }: AnimatedSectionProps) {
-  const offset = directionVariants[direction];
+  const ref = useRef<HTMLDivElement>(null);
+  const state = useReveal(ref);
+
+  const stateClass =
+    state === 'pending' ? 'opacity-0' : state === 'in' ? 'reveal-in' : '';
 
   return (
-    <motion.div
-      initial={{ opacity: 0, ...offset }}
-      whileInView={{ opacity: 1, x: 0, y: 0 }}
-      viewport={{ once: true, margin: '-50px' }}
-      transition={{ duration: 0.6, delay, ease: 'easeOut' }}
-      className={className}
+    <div
+      ref={ref}
+      className={`${stateClass} ${className}`}
+      style={state === 'in' && delay ? { animationDelay: `${delay}s` } : undefined}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

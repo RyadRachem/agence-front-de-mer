@@ -209,6 +209,16 @@ export async function getFeaturedProperties(
   }));
 }
 
+/** Number of available properties per commune, most first. */
+export async function getCommuneCounts(): Promise<{ commune: string; total: number }[]> {
+  return db
+    .select({ commune: properties.commune, total: count() })
+    .from(properties)
+    .where(eq(properties.status, 'disponible'))
+    .groupBy(properties.commune)
+    .orderBy(desc(count()), asc(properties.commune));
+}
+
 export async function getLatestProperties(
   limit: number = 6
 ): Promise<PropertyWithCover[]> {

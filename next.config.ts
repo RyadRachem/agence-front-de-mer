@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   images: {
+    // Fewer, well-spaced sizes: more cache hits on the image CDNs
+    deviceSizes: [640, 828, 1080, 1440, 1920],
+    imageSizes: [64, 96, 128, 256, 384],
     remotePatterns: [
       {
         protocol: 'https',

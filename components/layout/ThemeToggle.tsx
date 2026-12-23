@@ -13,7 +13,7 @@ export function ThemeToggle() {
   if (!mounted) {
     return (
       <button
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg"
+        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
         aria-label="Changer le thème"
       >
         <span className="h-5 w-5" />
@@ -26,7 +26,7 @@ export function ThemeToggle() {
   return (
     <button
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
-      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-marine/70 transition-colors hover:bg-sable/50 hover:text-marine dark:text-blanc-casse/70 dark:hover:bg-marine/50 dark:hover:text-blanc-casse"
+      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-marine/70 transition-colors hover:bg-sable/50 hover:text-marine dark:text-blanc-casse/70 dark:hover:bg-marine/50 dark:hover:text-blanc-casse"
       aria-label={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
     >
       {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
