@@ -1,7 +1,45 @@
+import { cache } from 'react';
 import { eq, and, or, gte, lte, desc, asc, sql, ilike, count, ne, inArray, SQL } from 'drizzle-orm';
 import { db } from './client';
 import { properties, propertyImages, visitRequests, type Property, type PropertyImage, type VisitRequest } from './schema';
-import { ITEMS_PER_PAGE } from '@/lib/constants';
+import { ITEMS_PER_PAGE, PROPERTY_STATUSES, PROPERTY_TYPES, TRANSACTION_TYPES } from '@/lib/constants';
+
+// ── Input guards ──
+// Filters come straight from the URL. A value the database can't take
+// (an unknown enum, a decimal for an integer column, a number too big)
+// would make Postgres throw and the whole page crash, so bad values are
+// dropped here instead.
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_INT = 2_147_483_647; // Postgres integer
+const MAX_PAGE = 10_000;
+
+export function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+function oneOf<T extends string>(
+  value: string | undefined,
+  options: readonly { value: T }[]
+): T | undefined {
+  return options.find((option) => option.value === value)?.value;
+}
+
+/** A whole number between 0 and max, or undefined. */
+function wholeNumber(value: number | undefined, max: number): number | undefined {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
+  return Math.min(Math.floor(value), max);
+}
+
+/** Escapes LIKE wildcards so a search for "50%" means the text "50%". */
+function likeTerm(keyword: string): string {
+  return `%${keyword.slice(0, 100).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+function pageOffset(page: number | undefined, limit: number): { page: number; offset: number } {
+  const safePage = Math.min(Math.max(1, Math.floor(Number(page) || 1)), MAX_PAGE);
+  return { page: safePage, offset: (safePage - 1) * limit };
+}
 
 export interface PropertyFilters {
   type?: string;
@@ -50,42 +88,52 @@ export async function getProperties(
 ): Promise<{ properties: PropertyWithCover[]; total: number }> {
   const conditions: SQL[] = [];
 
-  if (filters.status) {
-    conditions.push(eq(properties.status, filters.status as any));
+  const status = oneOf(filters.status, PROPERTY_STATUSES);
+  const type = oneOf(filters.type, PROPERTY_TYPES);
+  const transactionType = oneOf(filters.transactionType, TRANSACTION_TYPES);
+  const priceMin = wholeNumber(filters.priceMin, Number.MAX_SAFE_INTEGER);
+  const priceMax = wholeNumber(filters.priceMax, Number.MAX_SAFE_INTEGER);
+  const surfaceMin = wholeNumber(filters.surfaceMin, MAX_INT);
+  const surfaceMax = wholeNumber(filters.surfaceMax, MAX_INT);
+  const bedrooms = wholeNumber(filters.bedrooms, MAX_INT);
+  const commune = filters.commune?.slice(0, 100);
+
+  if (status) {
+    conditions.push(eq(properties.status, status));
   } else if (!filters.includeNonAvailable) {
     conditions.push(eq(properties.status, 'disponible'));
   }
 
-  if (filters.type) {
-    conditions.push(eq(properties.type, filters.type as any));
+  if (type) {
+    conditions.push(eq(properties.type, type));
   }
 
-  if (filters.transactionType) {
-    conditions.push(eq(properties.transactionType, filters.transactionType as any));
+  if (transactionType) {
+    conditions.push(eq(properties.transactionType, transactionType));
   }
 
-  if (filters.commune) {
-    conditions.push(eq(properties.commune, filters.commune));
+  if (commune) {
+    conditions.push(eq(properties.commune, commune));
   }
 
-  if (filters.priceMin !== undefined) {
-    conditions.push(gte(properties.price, filters.priceMin));
+  if (priceMin !== undefined) {
+    conditions.push(gte(properties.price, priceMin));
   }
 
-  if (filters.priceMax !== undefined) {
-    conditions.push(lte(properties.price, filters.priceMax));
+  if (priceMax !== undefined) {
+    conditions.push(lte(properties.price, priceMax));
   }
 
-  if (filters.surfaceMin !== undefined) {
-    conditions.push(gte(properties.surfaceSqm, filters.surfaceMin));
+  if (surfaceMin !== undefined) {
+    conditions.push(gte(properties.surfaceSqm, surfaceMin));
   }
 
-  if (filters.surfaceMax !== undefined) {
-    conditions.push(lte(properties.surfaceSqm, filters.surfaceMax));
+  if (surfaceMax !== undefined) {
+    conditions.push(lte(properties.surfaceSqm, surfaceMax));
   }
 
-  if (filters.bedrooms !== undefined) {
-    conditions.push(gte(properties.bedrooms, filters.bedrooms));
+  if (bedrooms !== undefined) {
+    conditions.push(gte(properties.bedrooms, bedrooms));
   }
 
   if (filters.isFeatured !== undefined) {
@@ -93,7 +141,7 @@ export async function getProperties(
   }
 
   if (filters.keyword && filters.keyword.trim().length > 0) {
-    const term = `%${filters.keyword.trim()}%`;
+    const term = likeTerm(filters.keyword.trim());
     const keywordCondition = or(
       ilike(properties.title, term),
       ilike(properties.description, term),
@@ -123,25 +171,25 @@ export async function getProperties(
       break;
   }
 
-  const page = Math.max(1, pagination.page || 1);
   const limit = pagination.limit ?? ITEMS_PER_PAGE;
-  const offset = (page - 1) * limit;
+  const { offset } = pageOffset(pagination.page, limit);
 
-  const countQuery = db.select({ value: count() }).from(properties);
-  const countResult = whereClause ? await countQuery.where(whereClause) : await countQuery;
-  const total = Number(countResult[0]?.value ?? 0);
-
-  const results = await db.query.properties.findMany({
-    where: whereClause,
-    orderBy: orderByClause,
-    limit,
-    offset,
-    with: {
-      images: {
-        orderBy: [asc(propertyImages.displayOrder)],
+  // Count and page are independent: run them in parallel (one round trip)
+  const [countResult, results] = await Promise.all([
+    db.select({ value: count() }).from(properties).where(whereClause),
+    db.query.properties.findMany({
+      where: whereClause,
+      orderBy: orderByClause,
+      limit,
+      offset,
+      with: {
+        images: {
+          orderBy: [asc(propertyImages.displayOrder)],
+        },
       },
-    },
-  });
+    }),
+  ]);
+  const total = Number(countResult[0]?.value ?? 0);
 
   const mappedProperties: PropertyWithCover[] = results.map(({ images, ...prop }) => ({
     ...prop,
@@ -155,9 +203,15 @@ export async function getProperties(
   };
 }
 
-export async function getPropertyBySlug(
+/**
+ * Wrapped in React cache: generateMetadata and the page both ask for the
+ * same property, and this way the database is queried once per request.
+ */
+export const getPropertyBySlug = cache(async function getPropertyBySlug(
   slug: string
 ): Promise<PropertyWithImages | null> {
+  if (slug.length > 255) return null;
+
   const result = await db.query.properties.findFirst({
     where: eq(properties.slug, slug),
     with: {
@@ -168,11 +222,13 @@ export async function getPropertyBySlug(
   });
 
   return result ?? null;
-}
+});
 
 export async function getPropertyById(
   id: string
 ): Promise<PropertyWithImages | null> {
+  if (!isUuid(id)) return null;
+
   const result = await db.query.properties.findFirst({
     where: eq(properties.id, id),
     with: {
@@ -301,9 +357,19 @@ export async function getAdminStats(): Promise<AdminStats> {
   };
 }
 
+/**
+ * Next free reference number: highest existing REF-#### plus one.
+ * (Counting rows instead would hand out a number that already exists
+ * as soon as one property has been deleted.)
+ */
 export async function getNextReferenceNumber(): Promise<number> {
-  const [{ value }] = await db.select({ value: count() }).from(properties);
-  return Number(value ?? 0) + 1;
+  const [row] = await db
+    .select({
+      value: sql<number | null>`max(cast(substring(${properties.reference} from 5) as integer))`,
+    })
+    .from(properties)
+    .where(sql`${properties.reference} ~ '^REF-[0-9]+$'`);
+  return Number(row?.value ?? 0) + 1;
 }
 
 export async function incrementPropertyViews(
@@ -322,36 +388,33 @@ export async function getVisitRequests(options: {
   limit?: number;
   isRead?: boolean;
 } = {}): Promise<{ requests: VisitRequestWithProperty[]; total: number }> {
-  const page = Math.max(1, options.page ?? 1);
   const limit = options.limit ?? ITEMS_PER_PAGE;
-  const offset = (page - 1) * limit;
+  const { offset } = pageOffset(options.page, limit);
 
   const whereClause =
     options.isRead !== undefined
       ? eq(visitRequests.isRead, options.isRead)
       : undefined;
 
-  const countQuery = db.select({ value: count() }).from(visitRequests);
-  const countResult = whereClause
-    ? await countQuery.where(whereClause)
-    : await countQuery;
-  const total = Number(countResult[0]?.value ?? 0);
-
-  const requests = await db.query.visitRequests.findMany({
-    where: whereClause,
-    orderBy: [desc(visitRequests.createdAt)],
-    limit,
-    offset,
-    with: {
-      property: {
-        columns: {
-          title: true,
-          reference: true,
-          slug: true,
+  const [countResult, requests] = await Promise.all([
+    db.select({ value: count() }).from(visitRequests).where(whereClause),
+    db.query.visitRequests.findMany({
+      where: whereClause,
+      orderBy: [desc(visitRequests.createdAt)],
+      limit,
+      offset,
+      with: {
+        property: {
+          columns: {
+            title: true,
+            reference: true,
+            slug: true,
+          },
         },
       },
-    },
-  });
+    }),
+  ]);
+  const total = Number(countResult[0]?.value ?? 0);
 
   return {
     requests: requests as VisitRequestWithProperty[],

@@ -5,6 +5,8 @@ import { visitRequests } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { verifySession } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { UserError, UNAUTHORIZED, publicError } from './errors';
+import { clientIp } from '@/lib/auth/client-ip';
 import { headers } from 'next/headers';
 import { rateLimit } from '@/lib/auth/rate-limit';
 import { visitRequestSchema } from '@/lib/validations/visit-request';
@@ -12,10 +14,7 @@ import type { ActionResult } from './properties';
 
 export async function submitVisitRequest(formData: unknown): Promise<ActionResult> {
   try {
-    const headersList = await headers();
-    const forwarded = headersList.get('x-forwarded-for');
-    const realIp = headersList.get('x-real-ip');
-    const ip = forwarded ? forwarded.split(',')[0].trim() : (realIp || '127.0.0.1');
+    const ip = clientIp(await headers());
 
     const limit = rateLimit(`visit_${ip}`);
     if (!limit.success) {
@@ -58,7 +57,7 @@ export async function submitVisitRequest(formData: unknown): Promise<ActionResul
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de l’envoi de votre demande',
+      error: publicError(error, 'Une erreur est survenue lors de l’envoi de votre demande'),
     };
   }
 }
@@ -66,7 +65,7 @@ export async function submitVisitRequest(formData: unknown): Promise<ActionResul
 export async function markAsRead(requestId: string): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     await db
       .update(visitRequests)
@@ -80,7 +79,7 @@ export async function markAsRead(requestId: string): Promise<ActionResult> {
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la mise à jour de la demande',
+      error: publicError(error, 'Une erreur est survenue lors de la mise à jour de la demande'),
     };
   }
 }
@@ -88,7 +87,7 @@ export async function markAsRead(requestId: string): Promise<ActionResult> {
 export async function markAsUnread(requestId: string): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     await db
       .update(visitRequests)
@@ -102,7 +101,7 @@ export async function markAsUnread(requestId: string): Promise<ActionResult> {
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la mise à jour de la demande',
+      error: publicError(error, 'Une erreur est survenue lors de la mise à jour de la demande'),
     };
   }
 }
@@ -110,7 +109,7 @@ export async function markAsUnread(requestId: string): Promise<ActionResult> {
 export async function deleteVisitRequest(requestId: string): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     await db.delete(visitRequests).where(eq(visitRequests.id, requestId));
 
@@ -121,7 +120,7 @@ export async function deleteVisitRequest(requestId: string): Promise<ActionResul
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la suppression de la demande',
+      error: publicError(error, 'Une erreur est survenue lors de la suppression de la demande'),
     };
   }
 }

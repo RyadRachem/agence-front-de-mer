@@ -2,12 +2,14 @@
 
 import { db } from '@/lib/db/client';
 import { properties, propertyImages } from '@/lib/db/schema';
-import { eq, sql, count } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { verifySession } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { UserError, UNAUTHORIZED, publicError, isUniqueViolation, isAllowedImage } from './errors';
 import { cookies } from 'next/headers';
 import { generateSlug, generateReference } from '@/lib/format';
 import { deleteCloudinaryImages } from '@/lib/cloudinary';
+import { getNextReferenceNumber } from '@/lib/db/queries';
 import { propertyFormSchema, resolvePricePeriod } from '@/lib/validations/property';
 import type { PropertyFormData } from '@/lib/validations/property';
 
@@ -25,7 +27,7 @@ export async function createProperty(
 ): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     const parsed = propertyFormSchema.safeParse(formData);
     if (!parsed.success) {
@@ -37,40 +39,52 @@ export async function createProperty(
 
     const validData = parsed.data;
 
-    const countResult = await db.select({ total: count() }).from(properties);
-    const nextNumber = (countResult[0]?.total ?? 0) + 1;
-    const reference = generateReference(nextNumber);
+    if (images.some((image) => !isAllowedImage(image.url, image.publicId))) {
+      throw new UserError('Une des images est invalide. Veuillez la téléverser à nouveau.');
+    }
 
     const pricePeriod = resolvePricePeriod(
       validData.transactionType,
       validData.pricePeriod
     ) as PricePeriod;
-    const slug = generateSlug(validData.title, reference);
 
-    const [newProperty] = await db
-      .insert(properties)
-      .values({
-        reference,
-        slug,
-        title: validData.title,
-        description: validData.description,
-        type: validData.type,
-        transactionType: validData.transactionType,
-        price: validData.price,
-        priceNegotiable: validData.priceNegotiable ?? false,
-        pricePeriod,
-        wilaya: validData.wilaya || 'Tizi Ouzou',
-        commune: validData.commune,
-        address: validData.address || null,
-        surfaceSqm: validData.surfaceSqm,
-        rooms: validData.rooms || null,
-        bedrooms: validData.bedrooms ?? null,
-        bathrooms: validData.bathrooms ?? null,
-        features: validData.features ?? [],
-        status: validData.status || 'disponible',
-        isFeatured: validData.isFeatured ?? false,
-      })
-      .returning({ id: properties.id, slug: properties.slug });
+    const values = {
+      title: validData.title,
+      description: validData.description,
+      type: validData.type,
+      transactionType: validData.transactionType,
+      price: validData.price,
+      priceNegotiable: validData.priceNegotiable ?? false,
+      pricePeriod,
+      wilaya: validData.wilaya || 'Tizi Ouzou',
+      commune: validData.commune,
+      address: validData.address || null,
+      surfaceSqm: validData.surfaceSqm,
+      rooms: validData.rooms || null,
+      bedrooms: validData.bedrooms ?? null,
+      bathrooms: validData.bathrooms ?? null,
+      features: validData.features ?? [],
+      status: validData.status || 'disponible',
+      isFeatured: validData.isFeatured ?? false,
+    };
+
+    // The reference is the highest existing number plus one. If two
+    // properties are saved at the same moment they can pick the same
+    // number: the unique constraint rejects the second one, which then
+    // tries the next number.
+    let newProperty: { id: string; slug: string } | undefined;
+    for (let attempt = 0; attempt < 5 && !newProperty; attempt++) {
+      const reference = generateReference((await getNextReferenceNumber()) + attempt);
+      try {
+        [newProperty] = await db
+          .insert(properties)
+          .values({ ...values, reference, slug: generateSlug(validData.title, reference) })
+          .returning({ id: properties.id, slug: properties.slug });
+      } catch (error) {
+        if (!isUniqueViolation(error) || attempt === 4) throw error;
+      }
+    }
+    if (!newProperty) throw new Error('Could not allocate a property reference');
 
     if (images.length > 0) {
       const imageRecords = images.map((image, index) => ({
@@ -84,8 +98,11 @@ export async function createProperty(
       await db.insert(propertyImages).values(imageRecords);
     }
 
+    revalidatePath('/');
     revalidatePath('/biens');
+    revalidatePath(`/biens/${newProperty.slug}`);
     revalidatePath('/admin');
+    revalidatePath('/admin/biens');
 
     return {
       success: true,
@@ -97,7 +114,7 @@ export async function createProperty(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la création du bien',
+      error: publicError(error, 'Une erreur est survenue lors de la création du bien'),
     };
   }
 }
@@ -108,7 +125,7 @@ export async function updateProperty(
 ): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     const parsed = propertyFormSchema.safeParse(formData);
     if (!parsed.success) {
@@ -164,6 +181,7 @@ export async function updateProperty(
       })
       .where(eq(properties.id, propertyId));
 
+    revalidatePath('/');
     revalidatePath('/biens');
     revalidatePath(`/biens/${slug}`);
     if (existing.slug !== slug) {
@@ -178,7 +196,7 @@ export async function updateProperty(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la mise à jour du bien',
+      error: publicError(error, 'Une erreur est survenue lors de la mise à jour du bien'),
     };
   }
 }
@@ -186,7 +204,7 @@ export async function updateProperty(
 export async function deleteProperty(propertyId: string): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     const [property] = await db
       .select({ slug: properties.slug })
@@ -211,6 +229,7 @@ export async function deleteProperty(propertyId: string): Promise<ActionResult> 
 
     await db.delete(properties).where(eq(properties.id, propertyId));
 
+    revalidatePath('/');
     revalidatePath('/biens');
     revalidatePath(`/biens/${property.slug}`);
     revalidatePath('/admin/biens');
@@ -220,7 +239,7 @@ export async function deleteProperty(propertyId: string): Promise<ActionResult> 
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la suppression du bien',
+      error: publicError(error, 'Une erreur est survenue lors de la suppression du bien'),
     };
   }
 }
@@ -228,7 +247,7 @@ export async function deleteProperty(propertyId: string): Promise<ActionResult> 
 export async function toggleFeatured(propertyId: string): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     const [property] = await db
       .select({ id: properties.id, isFeatured: properties.isFeatured })
@@ -250,9 +269,10 @@ export async function toggleFeatured(propertyId: string): Promise<ActionResult> 
       })
       .where(eq(properties.id, propertyId));
 
-    revalidatePath('/biens');
-    revalidatePath('/admin');
     revalidatePath('/');
+    revalidatePath('/biens');
+    revalidatePath('/biens/[slug]', 'page');
+    revalidatePath('/admin');
 
     return {
       success: true,
@@ -261,7 +281,7 @@ export async function toggleFeatured(propertyId: string): Promise<ActionResult> 
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la modification de la mise en avant',
+      error: publicError(error, 'Une erreur est survenue lors de la modification de la mise en avant'),
     };
   }
 }
@@ -272,29 +292,32 @@ export async function updatePropertyStatus(
 ): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     const allowedStatuses: Array<'disponible' | 'vendu' | 'loue'> = ['disponible', 'vendu', 'loue'];
     if (!allowedStatuses.includes(status)) {
       return { success: false, error: 'Statut invalide' };
     }
 
-    await db
+    const [updated] = await db
       .update(properties)
       .set({
         status,
         updatedAt: new Date(),
       })
-      .where(eq(properties.id, propertyId));
+      .where(eq(properties.id, propertyId))
+      .returning({ slug: properties.slug });
 
+    revalidatePath('/');
     revalidatePath('/biens');
+    if (updated) revalidatePath(`/biens/${updated.slug}`);
     revalidatePath('/admin');
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors du changement de statut',
+      error: publicError(error, 'Une erreur est survenue lors du changement de statut'),
     };
   }
 }

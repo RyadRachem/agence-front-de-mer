@@ -26,6 +26,15 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+// Each listing page is rendered on its first visit, then served from the
+// cache. Admin changes refresh it right away (revalidatePath in the
+// actions); the timer is only a safety net.
+export const revalidate = 600;
+
+export async function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const property = await getPropertyBySlug(slug);

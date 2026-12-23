@@ -2,11 +2,19 @@
 
 import { db } from '@/lib/db/client';
 import { propertyImages } from '@/lib/db/schema';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, sql } from 'drizzle-orm';
 import { verifySession } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { UserError, UNAUTHORIZED, publicError, isAllowedImage } from './errors';
 import { deleteCloudinaryImage } from '@/lib/cloudinary';
 import type { ActionResult } from './properties';
+
+/** Photos show on the home page, the listings and the detail pages. */
+function revalidatePublicPages() {
+  revalidatePath('/');
+  revalidatePath('/biens');
+  revalidatePath('/biens/[slug]', 'page');
+}
 
 export async function savePropertyImage(data: {
   propertyId: string;
@@ -16,7 +24,11 @@ export async function savePropertyImage(data: {
 }): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
+
+    if (!isAllowedImage(data.imageUrl, data.publicId)) {
+      throw new UserError('Image invalide. Veuillez la téléverser à nouveau.');
+    }
 
     const existingImages = await db
       .select({ id: propertyImages.id })
@@ -37,6 +49,7 @@ export async function savePropertyImage(data: {
       .returning({ id: propertyImages.id });
 
     revalidatePath('/admin');
+    revalidatePublicPages();
 
     return {
       success: true,
@@ -45,7 +58,7 @@ export async function savePropertyImage(data: {
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de l’enregistrement de l’image',
+      error: publicError(error, 'Une erreur est survenue lors de l’enregistrement de l’image'),
     };
   }
 }
@@ -53,7 +66,7 @@ export async function savePropertyImage(data: {
 export async function deletePropertyImage(imageId: string): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
     const [image] = await db
       .select()
@@ -88,13 +101,13 @@ export async function deletePropertyImage(imageId: string): Promise<ActionResult
     }
 
     revalidatePath('/admin');
-    revalidatePath('/biens');
+    revalidatePublicPages();
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la suppression de l’image',
+      error: publicError(error, 'Une erreur est survenue lors de la suppression de l’image'),
     };
   }
 }
@@ -105,27 +118,26 @@ export async function reorderPropertyImages(
 ): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
-    for (let i = 0; i < orderedIds.length; i++) {
-      await db
-        .update(propertyImages)
-        .set({ displayOrder: i })
-        .where(
-          and(
-            eq(propertyImages.id, orderedIds[i]),
-            eq(propertyImages.propertyId, propertyId)
-          )
-        );
-    }
+    // Independent updates: send them together instead of one after another
+    await Promise.all(
+      orderedIds.map((id, index) =>
+        db
+          .update(propertyImages)
+          .set({ displayOrder: index })
+          .where(and(eq(propertyImages.id, id), eq(propertyImages.propertyId, propertyId)))
+      )
+    );
 
     revalidatePath('/admin');
+    revalidatePublicPages();
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la réorganisation des images',
+      error: publicError(error, 'Une erreur est survenue lors de la réorganisation des images'),
     };
   }
 }
@@ -136,31 +148,29 @@ export async function setCoverImage(
 ): Promise<ActionResult> {
   try {
     const session = await verifySession();
-    if (!session) throw new Error('Non autorisé');
+    if (!session) throw new UserError(UNAUTHORIZED);
 
+    const [chosen] = await db
+      .select({ id: propertyImages.id })
+      .from(propertyImages)
+      .where(and(eq(propertyImages.id, imageId), eq(propertyImages.propertyId, propertyId)))
+      .limit(1);
+    if (!chosen) throw new UserError('Image introuvable');
+
+    // One statement: the chosen photo becomes the cover, every other one stops being it
     await db
       .update(propertyImages)
-      .set({ isCover: false })
+      .set({ isCover: sql`${propertyImages.id} = ${imageId}` })
       .where(eq(propertyImages.propertyId, propertyId));
 
-    await db
-      .update(propertyImages)
-      .set({ isCover: true })
-      .where(
-        and(
-          eq(propertyImages.id, imageId),
-          eq(propertyImages.propertyId, propertyId)
-        )
-      );
-
     revalidatePath('/admin');
-    revalidatePath('/biens');
+    revalidatePublicPages();
 
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Une erreur est survenue lors de la définition de l’image principale',
+      error: publicError(error, 'Une erreur est survenue lors de la définition de l’image principale'),
     };
   }
 }

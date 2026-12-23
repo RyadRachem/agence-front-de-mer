@@ -18,7 +18,7 @@ export default async function AdminVisitRequestsPage({
   searchParams,
 }: PageProps) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page ?? '1'));
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1); // "abc" or "1.5" → a valid page
   const filter = params.filtre === 'non_lues' ? false : undefined;
 
   const { requests, total } = await getVisitRequests({

@@ -19,7 +19,7 @@ interface PageProps {
 
 export default async function AdminPropertiesPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page ?? '1'));
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1); // "abc" or "1.5" → a valid page
 
   const { properties, total } = await getProperties(
     { includeNonAvailable: true },
